@@ -25,11 +25,11 @@ public class REVStarterBotJava2026 extends LinearOpMode {
 
     private static final boolean USE_WEBCAM = true;  // true for webcam, false for built-in camera
 
-    // Target AprilTag pose constants (XYZ 1.5, 67.5, -8.3 in; PRY 18.1, -175.6, 0.9 deg; RBE 67.6, -1.3, -7.0)
-    private static final double DESIRED_DISTANCE = 67.6; // Desired Range to AprilTag in inches
-    private static final double DESIRED_X        = 1.5;  // Desired lateral X position in inches
-    private static final double DESIRED_BEARING  = -1.3; // Desired Bearing in degrees
-    private static final double DESIRED_YAW      = 0.9;  // Desired Yaw in degrees
+    // Target AprilTag pose constants (XYZ: -12.2, 68.3, -14.3 in | PRY: 15.2, -172.8, 4.2 deg | RBE: 69.4, 10.2, -11.9)
+    private static final double DESIRED_DISTANCE = 69.4; // Target Range in inches
+    private static final double DESIRED_X        = -12.2;// Target lateral X in inches
+    private static final double DESIRED_BEARING  = 10.2; // Target Bearing in degrees
+    private static final double DESIRED_YAW      = 4.2;  // Target Yaw in degrees
 
     // Gain settings for automatic approach
     private static final double SPEED_GAIN  = 0.03;   // Forward speed control gain
@@ -144,18 +144,24 @@ public class REVStarterBotJava2026 extends LinearOpMode {
     }
 
     /**
-     * Process AprilTag detections and update target tracking information.
+     * Process AprilTag detections with outlier filtering for safety.
      */
     private void detectAprilTags() {
         targetFound = false;
         List<AprilTagDetection> currentDetections = aprilTag.getDetections();
-        telemetry.addData("# AprilTags Detected", currentDetections.size());
+        telemetry.addLine("=== APRILTAG DETECTIONS ===");
+        telemetry.addData("# Tags Detected", currentDetections.size());
 
         for (AprilTagDetection detection : currentDetections) {
             if (detection instanceof AprilTagSingleDetection) {
                 AprilTagSingleDetection singleDet = (AprilTagSingleDetection) detection;
+                String tagName = (singleDet.metadata != null) ? singleDet.metadata.name : "Tag";
 
-                if (singleDet.metadata != null && (DESIRED_TAG_ID < 0 || singleDet.id == DESIRED_TAG_ID)) {
+                // Filter out invalid/corrupted edge detections (outlier sanity bounds)
+                if (singleDet.ftcPose != null &&
+                        singleDet.ftcPose.range >= 10.0 && singleDet.ftcPose.range <= 120.0 &&
+                        Math.abs(singleDet.ftcPose.x) <= 60.0) {
+
                     targetFound = true;
                     targetID = singleDet.id;
                     targetX = singleDet.ftcPose.x;
@@ -163,27 +169,44 @@ public class REVStarterBotJava2026 extends LinearOpMode {
                     targetBearing = singleDet.ftcPose.bearing;
                     targetYaw = singleDet.ftcPose.yaw;
 
-                    telemetry.addLine(String.format("\n==== (ID %d) %s", singleDet.id, singleDet.metadata.name));
-                    telemetry.addLine(String.format("X: %6.1f in | Range: %6.1f in | Bearing: %6.1f deg | Yaw: %6.1f deg", targetX, targetRange, targetBearing, targetYaw));
+                    telemetry.addLine(String.format("\n--- TAG ID %d (%s) ---", singleDet.id, tagName));
+                    telemetry.addLine(String.format("XYZ: %6.1f, %6.1f, %6.1f (in)",
+                            singleDet.ftcPose.x, singleDet.ftcPose.y, singleDet.ftcPose.z));
+                    telemetry.addLine(String.format("PRY: %6.1f, %6.1f, %6.1f (deg)",
+                            singleDet.ftcPose.pitch, singleDet.ftcPose.roll, singleDet.ftcPose.yaw));
+                    telemetry.addLine(String.format("RBE: %6.1f (in), %6.1f, %6.1f (deg)",
+                            singleDet.ftcPose.range, singleDet.ftcPose.bearing, singleDet.ftcPose.elevation));
                     break;
                 }
             } else {
                 AprilTagClusterDetection clusterDet = (AprilTagClusterDetection) detection;
-                targetFound = true;
-                targetID = -1;
-                targetX = clusterDet.ftcPose.x;
-                targetRange = clusterDet.ftcPose.range;
-                targetBearing = clusterDet.ftcPose.bearing;
-                targetYaw = clusterDet.ftcPose.yaw;
+                String clusterName = (clusterDet.metadata != null) ? clusterDet.metadata.shortName : "Cluster";
 
-                telemetry.addLine(String.format("\n==== Tag Cluster (%s)", clusterDet.metadata.name));
-                telemetry.addLine(String.format("X: %6.1f in | Range: %6.1f in | Bearing: %6.1f deg | Yaw: %6.1f deg", targetX, targetRange, targetBearing, targetYaw));
-                break;
+                if (clusterDet.ftcPose != null &&
+                        clusterDet.ftcPose.range >= 10.0 && clusterDet.ftcPose.range <= 120.0 &&
+                        Math.abs(clusterDet.ftcPose.x) <= 60.0) {
+
+                    targetFound = true;
+                    targetID = -1;
+                    targetX = clusterDet.ftcPose.x;
+                    targetRange = clusterDet.ftcPose.range;
+                    targetBearing = clusterDet.ftcPose.bearing;
+                    targetYaw = clusterDet.ftcPose.yaw;
+
+                    telemetry.addLine(String.format("\n--- CLUSTER (%s) ---", clusterName));
+                    telemetry.addLine(String.format("XYZ: %6.1f, %6.1f, %6.1f (in)",
+                            clusterDet.ftcPose.x, clusterDet.ftcPose.y, clusterDet.ftcPose.z));
+                    telemetry.addLine(String.format("PRY: %6.1f, %6.1f, %6.1f (deg)",
+                            clusterDet.ftcPose.pitch, clusterDet.ftcPose.roll, clusterDet.ftcPose.yaw));
+                    telemetry.addLine(String.format("RBE: %6.1f (in), %6.1f, %6.1f (deg)",
+                            clusterDet.ftcPose.range, clusterDet.ftcPose.bearing, clusterDet.ftcPose.elevation));
+                    break;
+                }
             }
         }
 
         if (!targetFound) {
-            telemetry.addData("AprilTag", "No target found");
+            telemetry.addLine("\nNo valid AprilTag currently in camera view.");
         }
     }
 
@@ -216,7 +239,7 @@ public class REVStarterBotJava2026 extends LinearOpMode {
     }
 
     /**
-     * Controls for Arcade Drive & Automatic AprilTag Alignment
+     * Controls for Arcade Drive & Automatic AprilTag Alignment with safety locks.
      */
     private void driving() {
         double max;
@@ -224,20 +247,46 @@ public class REVStarterBotJava2026 extends LinearOpMode {
         double lateral;
         double yaw;
 
-        // Auto align to AprilTag when Left Trigger is pulled
+        telemetry.addData("Left Trigger", "%4.2f", gamepad1.left_trigger);
+
+        // SAFETY LOCK: If Left Trigger is pulled but NO tag is seen, STOP ALL MOTORS IMMEDIATELY
+        if (gamepad1.left_trigger > 0.1 && !targetFound) {
+            telemetry.addLine("\n--- AUTO-ALIGN SAFETY LOCK ACTIVE ---");
+            telemetry.addLine("Left Trigger held, but NO AprilTag is visible. Robot STOPPED.");
+
+            leftFrontDrive.setPower(0);
+            rightFrontDrive.setPower(0);
+            leftBackDrive.setPower(0);
+            rightBackDrive.setPower(0);
+            return; // Exit function immediately - do not run motor calculations
+        }
+
+        // Auto align to AprilTag when Left Trigger is pulled and a valid tag is seen
         if (gamepad1.left_trigger > 0.1 && targetFound) {
-            // Determine distance (range), heading (bearing), and lateral (x) errors relative to desired target pose
+            // Determine distance (range), heading (bearing), and lateral (x) errors relative to target pose
             double rangeError   = targetRange - DESIRED_DISTANCE;
             double headingError = targetBearing - DESIRED_BEARING;
             double strafeError  = targetX - DESIRED_X;
 
-            // Calculate auto movement powers based on error gains
-            axial   = Range.clip(rangeError * SPEED_GAIN, -MAX_AUTO_SPEED, MAX_AUTO_SPEED);
-            yaw     = Range.clip(headingError * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN);
-            lateral = Range.clip(strafeError * STRAFE_GAIN, -MAX_AUTO_STRAFE, MAX_AUTO_STRAFE);
+            // Deadband checks to prevent micro-vibrations when on target
+            axial   = (Math.abs(rangeError) < 0.5)   ? 0 : Range.clip(rangeError * SPEED_GAIN, -MAX_AUTO_SPEED, MAX_AUTO_SPEED);
+            yaw     = (Math.abs(headingError) < 0.5) ? 0 : Range.clip(headingError * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN);
+            lateral = (Math.abs(strafeError) < 0.5)  ? 0 : Range.clip(-strafeError * STRAFE_GAIN, -MAX_AUTO_STRAFE, MAX_AUTO_STRAFE);
 
-            telemetry.addData("Auto-Aligning", "Tag ID %d | Range Err: %5.1f in | X Err: %5.1f in", targetID, rangeError, strafeError);
+            // Determine directional status descriptions
+            String forwardStatus = (axial == 0) ? "OK (On Target)" : (rangeError > 0 ? "Moving FORWARD" : "Moving BACKWARD");
+            String strafeStatus  = (lateral == 0) ? "OK (On Target)" : (strafeError > 0 ? "Strafing LEFT" : "Strafing RIGHT");
+            String turnStatus    = (yaw == 0) ? "OK (On Target)" : (headingError > 0 ? "Turning RIGHT" : "Turning LEFT");
+
+            telemetry.addLine("\n--- AUTO-ALIGNING TO TAG #" + targetID + " ---");
+            telemetry.addLine(String.format("[1] CURRENT POSITION : X = %5.1f\" | Range = %5.1f\" | Bearing = %5.1f°", targetX, targetRange, targetBearing));
+            telemetry.addLine(String.format("[2] TARGET POSITION  : X = %5.1f\" | Range = %5.1f\" | Bearing = %5.1f°", DESIRED_X, DESIRED_DISTANCE, DESIRED_BEARING));
+            telemetry.addLine(String.format("[3] REMAINING ERRORS : X = %+5.1f\" | Range = %+5.1f\" | Bearing = %+5.1f°", strafeError, rangeError, headingError));
+            telemetry.addLine(String.format("[4] MOVEMENT ACTIONS : Fwd: %s | Strafe: %s | Turn: %s", forwardStatus, strafeStatus, turnStatus));
+            telemetry.addLine(String.format("[5] POWER DEMANDS    : Axial = %5.2f | Lateral = %5.2f | Yaw = %5.2f", axial, lateral, yaw));
         } else {
+            telemetry.addLine("\n--- MANUAL JOYSTICK DRIVE ---");
+            telemetry.addLine("Pull & hold LEFT TRIGGER to auto-align to AprilTag.");
             // Manual Driving Controls via joysticks
             if (gamepad1.left_stick_y + gamepad1.left_stick_x + gamepad1.right_stick_x == 0) {
                 // POV Mode uses left joystick to go forward & strafe, and right joystick to rotate.
@@ -251,8 +300,6 @@ public class REVStarterBotJava2026 extends LinearOpMode {
                 yaw = 1 * gamepad1.right_stick_x;
             }
         }
-
-        telemetry.addData("Back Left Motor variable", axial - lateral + yaw);
 
         // Combine the joystick requests for each axis-motion to determine each wheel's power.
         double leftFrontPower = axial + lateral + yaw;
@@ -271,6 +318,9 @@ public class REVStarterBotJava2026 extends LinearOpMode {
             leftBackPower /= max;
             rightBackPower /= max;
         }
+
+        telemetry.addLine(String.format("MOTORS  -> FL: %5.2f | FR: %5.2f | BL: %5.2f | BR: %5.2f",
+                leftFrontPower, rightFrontPower, leftBackPower, rightBackPower));
 
         // Send calculated power to wheels
         leftFrontDrive.setPower(leftFrontPower);
