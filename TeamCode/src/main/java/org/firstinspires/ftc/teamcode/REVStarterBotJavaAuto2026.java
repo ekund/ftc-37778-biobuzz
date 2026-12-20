@@ -20,6 +20,7 @@ public class REVStarterBotJavaAuto2026 extends LinearOpMode {
     private DcMotor leftBackDrive = null;
     private DcMotor rightFrontDrive = null;
     private DcMotor rightBackDrive = null;
+    private int targetVelocity = 1160;
 
     /**
      * This autonomous code will have the robot drive away from the wall then
@@ -28,7 +29,6 @@ public class REVStarterBotJavaAuto2026 extends LinearOpMode {
      */
     @Override
     public void runOpMode() {
-        int targetVelocity;
         ElapsedTime autoTimer;
 
         leftFrontDrive  = hardwareMap.get(DcMotor.class, "fl");
