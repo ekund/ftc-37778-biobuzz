@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-@Autonomous(name = "Auto Move and Park Right", group = "Autonomous")
+@Autonomous(name = "Auto Move and Park Left", group = "Autonomous")
 public class AutoMoveAndParkRight extends LinearOpMode {
 
     private DcMotor leftFrontDrive = null;
@@ -34,11 +34,11 @@ public class AutoMoveAndParkRight extends LinearOpMode {
 
             // Step 1: Drive Forward 6 inches (~250 ms at 0.25 power)
             autoTimer.reset();
-            while (autoTimer.milliseconds() <= 250 && opModeIsActive()) {
-                leftFrontDrive.setPower(0.25);
-                rightFrontDrive.setPower(0.25);
-                leftBackDrive.setPower(0.25);
-                rightBackDrive.setPower(0.25);
+            while (autoTimer.milliseconds() <= 500 && opModeIsActive()) {
+                leftFrontDrive.setPower(-0.25);
+                rightFrontDrive.setPower(-0.25);
+                leftBackDrive.setPower(-0.25);
+                rightBackDrive.setPower(-0.25);
             }
 
             // Pause between movements
@@ -52,10 +52,10 @@ public class AutoMoveAndParkRight extends LinearOpMode {
             // Mecanum Strafe Right: FL+, FR-, BL-, BR+
             autoTimer.reset();
             while (autoTimer.milliseconds() <= 700 && opModeIsActive()) {
-                leftFrontDrive.setPower(0.35);
-                rightFrontDrive.setPower(-0.35);
-                leftBackDrive.setPower(-0.35);
-                rightBackDrive.setPower(0.35);
+                leftFrontDrive.setPower(-0.35);
+                rightFrontDrive.setPower(0.35);
+                leftBackDrive.setPower(0.35);
+                rightBackDrive.setPower(-0.35);
             }
 
             // Step 3: Stop all drivetrain motors at the end
