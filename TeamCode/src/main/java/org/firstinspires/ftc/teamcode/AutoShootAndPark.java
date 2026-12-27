@@ -50,25 +50,31 @@ public class AutoShootAndPark extends LinearOpMode {
             pollenServo.setPosition(0);
 
             // --- Shooting & Intake Sequence ---
-            // 1. Shoot the ball for 3 seconds
+            // 1. Shoot for 3 seconds
             shootBall(3.0);
 
-            // 2. Run the intake for 2 seconds
-            runIntake(2.0);
+            // 2. Run intake for 2 seconds
+            runIntake(1.0);
 
-            // 3. Shoot the ball for 3 seconds
+            // 3. Shoot for 3 seconds
             shootBall(3.0);
 
-            // 4. Run the intake for 2 seconds
-            runIntake(2.0);
+            // 4. Run intake for 2 seconds
+            runIntake(1.0);
 
-            // 5. Shoot the ball for 3 seconds
+            // 5. Shoot for 3 seconds
+            shootBall(3.0);
+
+            // 6. Run intake for 2 seconds
+            runIntake(1.0);
+
+            // 7. Shoot for 3 seconds (4th shoot)
             shootBall(3.0);
 
             // --- Driving & Park Sequence ---
             ElapsedTime autoTimer = new ElapsedTime();
 
-            // Step 1: Drive Backwards for 1500 ms
+            // Step 1: Drive Backwards for 2800 ms
             autoTimer.reset();
             while (autoTimer.milliseconds() <= 2800 && opModeIsActive()) {
                 leftFrontDrive.setPower(-0.25);
@@ -84,7 +90,7 @@ public class AutoShootAndPark extends LinearOpMode {
             rightBackDrive.setPower(0);
             sleep(200);
 
-            // Step 2: Strafe Right for 3000 ms (Mecanum Strafe Right: FL+, FR-, BL-, BR+)
+            // Step 2: Strafe Right for 3200 ms
             autoTimer.reset();
             while (autoTimer.milliseconds() <= 3200 && opModeIsActive()) {
                 leftFrontDrive.setPower(0.35);
@@ -108,6 +114,7 @@ public class AutoShootAndPark extends LinearOpMode {
                 leftBackDrive.setPower(-0.25);
                 rightBackDrive.setPower(-0.25);
             }
+
             // Pause between movements
             leftFrontDrive.setPower(0);
             rightFrontDrive.setPower(0);
@@ -115,15 +122,14 @@ public class AutoShootAndPark extends LinearOpMode {
             rightBackDrive.setPower(0);
             sleep(200);
 
-            // Step 4: Drive Right into the loading zone
+            // Step 4: Drive Right into the loading zone for 200 ms
             autoTimer.reset();
-            while (autoTimer.milliseconds() <= 200 && opModeIsActive()) {
+            while (autoTimer.milliseconds() <= 500 && opModeIsActive()) {
                 leftFrontDrive.setPower(0.35);
                 rightFrontDrive.setPower(-0.35);
                 leftBackDrive.setPower(-0.35);
                 rightBackDrive.setPower(0.35);
             }
-
 
             // Stop all drivetrain motors at the end
             leftFrontDrive.setPower(0);
