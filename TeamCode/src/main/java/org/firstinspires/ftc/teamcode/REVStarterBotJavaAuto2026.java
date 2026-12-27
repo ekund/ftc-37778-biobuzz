@@ -18,6 +18,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
+import java.util.List;
+
 @Autonomous
 public class REVStarterBotJavaAuto2026 extends LinearOpMode {
 
@@ -37,6 +39,7 @@ public class REVStarterBotJavaAuto2026 extends LinearOpMode {
     private static final double CLEAR_WALL_POWER = 0.25; // positive = forward in TeleOp; verify starting orientation
     private static final long CLEAR_WALL_MS = 700;
     private static final double ALIGN_TIMEOUT_SECONDS = 6;
+    private static final double MAX_FRAME_AGE_MS = 300;
     private static final double SHOOT_SECONDS = 15;
     private static final double AUTO_LIMIT_SECONDS = 29;
 
@@ -70,6 +73,14 @@ public class REVStarterBotJavaAuto2026 extends LinearOpMode {
         leftBackDrive.setDirection(DcMotor.Direction.REVERSE);
         rightFrontDrive.setDirection(DcMotor.Direction.FORWARD);
         rightBackDrive.setDirection(DcMotor.Direction.FORWARD);
+
+        // Explicitly use power control for mecanum drive and brake when stopped.
+        for (DcMotor motor : new DcMotor[]{leftFrontDrive, leftBackDrive, rightFrontDrive, rightBackDrive}) {
+            motor.setPower(0);
+            motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        }
+        intakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         stopDrive();
@@ -143,8 +154,8 @@ public class REVStarterBotJavaAuto2026 extends LinearOpMode {
     }
 
     // Return range, lateral X and bearing of a valid single tag or cluster.
-    private double[] getTargetPose() {
-        for (AprilTagDetection detection : aprilTag.getDetections()) {
+    private double[] getTargetPose(List<AprilTagDetection> detections) {
+        for (AprilTagDetection detection : detections) {
             if (detection instanceof AprilTagSingleDetection) {
                 AprilTagSingleDetection tag = (AprilTagSingleDetection) detection;
                 if (tag.ftcPose != null && (DESIRED_TAG_ID == -1 || tag.id == DESIRED_TAG_ID)
@@ -170,9 +181,26 @@ public class REVStarterBotJavaAuto2026 extends LinearOpMode {
     private boolean alignToTag() {
         ElapsedTime timer = new ElapsedTime();
         ElapsedTime settled = new ElapsedTime();
+        ElapsedTime lastFrame = new ElapsedTime();
         boolean onTarget = false;
+        aprilTag.getFreshDetections(); // Discard any result from before alignment began.
         while (canRun() && timer.seconds() < ALIGN_TIMEOUT_SECONDS) {
-            double[] pose = getTargetPose();
+            // The SDK returns null when no new frame is available. Do not use stale poses.
+            List<AprilTagDetection> detections = aprilTag.getFreshDetections();
+            if (lastFrame.milliseconds() > MAX_FRAME_AGE_MS) {
+                stopDrive();
+                onTarget = false;
+            }
+            if (detections == null) {
+                if (lastFrame.milliseconds() > MAX_FRAME_AGE_MS) {
+                    telemetry.addLine("No fresh camera frames; drivetrain stopped.");
+                    telemetry.update();
+                }
+                sleep(10);
+                continue;
+            }
+            lastFrame.reset();
+            double[] pose = getTargetPose(detections);
             if (pose == null) {
                 // Same safety lock as TeleOp: never move blindly to find a tag.
                 stopDrive();
